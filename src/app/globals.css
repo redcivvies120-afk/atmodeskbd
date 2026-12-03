@@ -13,19 +13,19 @@
 
 @layer base {
   :root {
-    --background: #ffffff;
-    --foreground: #1d1d1f;
-    --primary: #0071e3;
-    --primary-hover: #0077ed;
-    --primary-light: #f0f7ff;
-    --accent: #f59e0b;
-    --border: rgba(0, 0, 0, 0.08);
-    --muted: #6e6e73;
+    --background: #f7fafd;
+    --foreground: #0b3560;
+    --primary: #0082ca;
+    --primary-hover: #0b3560;
+    --primary-light: #eef7fc;
+    --accent: #00b4d8;
+    --border: rgba(11, 53, 96, 0.1);
+    --muted: #52657a;
     --card: #ffffff;
-    --card-foreground: #1d1d1f;
+    --card-foreground: #0b3560;
 
-    --sys-blue: #0071e3;
-    --sys-cyan: #32ade6;
+    --sys-blue: #0082ca;
+    --sys-cyan: #00b4d8;
     --sys-indigo: #5856d6;
     --sys-purple: #af52de;
     --sys-teal: #00c7be;
@@ -39,6 +39,11 @@
 
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
     --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* G2 continuous squircle corners for rounded surfaces on supporting browsers */
+  [class*="rounded-"]:not(.rounded-full) {
+    corner-shape: squircle;
   }
 }
 
