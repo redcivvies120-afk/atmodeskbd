@@ -1,14 +1,21 @@
-// src/app/api/storefront/orders/route.ts
+﻿// src/app/api/storefront/orders/route.ts
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { generateOrderNumber, isValidBDPhone, normalizeBDPhone } from '@/lib/utils'
 import { sanitizeString, sanitizePhone, sanitizeMultiline } from '@/lib/security'
+import { getClientIp, checkRateLimit, rateLimitExceededResponse } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
+class OutOfStock extends Error {}
+
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req)
+    const rate = await checkRateLimit(`storefront-order:${ip}`, 10, 600)
+    if (!rate.success) return rateLimitExceededResponse(rate)
+
     const body = await req.json()
 
     // 1. Sanitize & validate inputs
@@ -16,6 +23,7 @@ export async function POST(req: Request) {
     const rawPhone = sanitizePhone(body?.phone)
     const address = sanitizeMultiline(body?.address, 300)
     const note = sanitizeMultiline(body?.note, 500)
+    const outsideDhaka = body?.area === 'outside_dhaka'
     const items = body?.items
 
     if (!fullName || !rawPhone || !address) {
@@ -54,18 +62,15 @@ export async function POST(req: Request) {
     let calculatedSubtotal = 0
 
     for (const it of items) {
-      const targetSku = String(it.sku || it.id || '').trim()
-      const qty = Math.max(1, Math.min(Number(it.q || it.quantity || 1), 10))
+      const targetSku = String(it.sku || '').trim()
+      const qty = Math.max(1, Math.min(Math.floor(Number(it.q || it.quantity || 1)) || 1, 10))
+      if (!targetSku) continue
 
-      // Lookup product by sku or id
+      // Lookup product by sku (or internal id)
       const product = await prisma.product.findFirst({
         where: {
           isActive: true,
-          OR: [
-            { sku: targetSku },
-            { id: targetSku },
-            { name: { contains: String(it.n || '').trim(), mode: 'insensitive' } },
-          ],
+          OR: [{ sku: targetSku }, { id: targetSku }],
         },
         include: { images: { orderBy: { sortOrder: 'asc' } } },
       })
@@ -104,9 +109,10 @@ export async function POST(req: Request) {
       )
     }
 
-    // 3. Server delivery charge calculation:
-    // Free delivery inside Dhaka over ৳2,000, otherwise ৳60
-    const shippingCost = calculatedSubtotal >= 2000 ? 0 : 60
+
+    // 3. Server delivery charge calculation (same rules as /api/checkout):
+    // Inside Dhaka ৳60, free over ৳2,000. Outside Dhaka ৳120.
+    const shippingCost = outsideDhaka ? 120 : calculatedSubtotal >= 2000 ? 0 : 60
     const calculatedTotal = calculatedSubtotal + shippingCost
 
     // 4. Find or create guest user
@@ -134,14 +140,16 @@ export async function POST(req: Request) {
         fullName,
         phone,
         line1: address,
-        city: 'Dhaka',
+        city: outsideDhaka ? 'Outside Dhaka' : 'Dhaka',
       },
     })
 
     // 6. Generate official order number
     const orderNumber = generateOrderNumber()
+    const estimatedDelivery = new Date()
+    estimatedDelivery.setDate(estimatedDelivery.getDate() + (outsideDhaka ? 4 : 2))
 
-    // 7. Atomic transaction to create order, order items, and decrement stock
+    // 7. Atomic transaction: create order + items, decrement stock only if still available
     const newOrder = await prisma.$transaction(async (tx) => {
       const order = await tx.order.create({
         data: {
@@ -155,12 +163,21 @@ export async function POST(req: Request) {
           shippingCost,
           total: calculatedTotal,
           notes: note || 'Placed via Storefront Quick Checkout',
-          shippingMethod: 'Steadfast Courier',
+          shippingMethod: outsideDhaka ? 'Outside Dhaka (Nationwide)' : 'Inside Dhaka',
+          estimatedDelivery,
         },
       })
 
-      // Create order items & decrement stock
       for (const item of verifiedItems) {
+        const updated = await tx.product.updateMany({
+          where: { id: item.productId, stock: { gte: item.quantity } },
+          data: {
+            stock: { decrement: item.quantity },
+            soldCount: { increment: item.quantity },
+          },
+        })
+        if (updated.count === 0) throw new OutOfStock(item.name)
+
         await tx.orderItem.create({
           data: {
             orderId: order.id,
@@ -172,26 +189,26 @@ export async function POST(req: Request) {
             total: item.total,
           },
         })
-
-        await tx.product.update({
-          where: { id: item.productId },
-          data: {
-            stock: { decrement: item.quantity },
-            soldCount: { increment: item.quantity },
-          },
-        })
       }
 
       return order
     })
 
-    // Return the response format expected by storefront.html: {"orderId": 1234}
-    // Using order.orderNumber so customer and admin can immediately track it
+    // Response format expected by storefront.html: {"orderId": ...}
     return NextResponse.json({
       orderId: newOrder.orderNumber,
+      subtotal: calculatedSubtotal,
+      shippingCost,
+      total: calculatedTotal,
       message: 'Order placed successfully via Cash on Delivery.',
     })
   } catch (error: any) {
+    if (error instanceof OutOfStock) {
+      return NextResponse.json(
+        { error: `Sorry, "${error.message}" just sold out. Please update your cart.` },
+        { status: 409 }
+      )
+    }
     console.error('Storefront order placement error:', error)
     return NextResponse.json(
       { error: 'Could not place the order. Please try again or message us on WhatsApp.' },
