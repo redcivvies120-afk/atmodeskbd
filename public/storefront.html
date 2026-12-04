@@ -6,6 +6,8 @@
 <meta property="og:title" content="ATMODESK.bd — Smart Desk Tech &amp; Ambient Clocks">
 <meta property="og:description" content="Elevate your workspace with real-time WiFi weather stations, pomodoro timers, and expressive pixel clocks in Bangladesh.">
 <meta property="og:image" content="/logo.jpg">
+<link rel="icon" type="image/jpeg" href="/logo.jpg">
+<link rel="apple-touch-icon" href="/logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -149,7 +151,10 @@ footer h4{margin:0 0 8px;color:var(--ink);font-size:15px}footer a{display:block;
 .spec th{background:var(--bg)}
 .buy .alt:hover{background:var(--brand);color:var(--brand-ink)}
 .toast{background:var(--brand-dark)}
-@media (max-width:600px){.area{grid-template-columns:1fr}.cgrid{grid-template-columns:repeat(3,1fr)}.trust div{font-size:13px;padding:9px 10px}.sh h2{font-size:18px}.chat{bottom:calc(70px + env(safe-area-inset-bottom,0px))}}
+.grid.cols-3{grid-template-columns:repeat(3,1fr)}
+.grid.cols-4{grid-template-columns:repeat(4,1fr)}
+.cgrid.fit{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}
+@media (max-width:600px){.grid.cols-3,.grid.cols-4{grid-template-columns:repeat(2,1fr)}.area{grid-template-columns:1fr}.cgrid{grid-template-columns:repeat(3,1fr)}.trust div{font-size:13px;padding:9px 10px}.sh h2{font-size:18px}.chat{bottom:calc(70px + env(safe-area-inset-bottom,0px))}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head>
 <body>
@@ -164,18 +169,18 @@ footer h4{margin:0 0 8px;color:var(--ink);font-size:15px}footer a{display:block;
 </header>
 <main class="wrap"><div id="v-home">
  <div class="hero">
-  <a class="ph main" href="#product-0"><span>Main banner 1200×470</span><img src="/products/atmodesk-weatherstation-mini-1.jpg" alt="ATMODESK WeatherStation Mini WiFi Smart Desk Clock"></a>
+  <a class="ph main" href="#product-1" data-banner-sku="ATD-WS-MINI"><span>Main banner 1200×470</span><img src="/products/atmodesk-weatherstation-mini-1.jpg" alt="ATMODESK WeatherStation Mini WiFi Smart Desk Clock"></a>
   <div class="side">
-    <a class="ph" href="#product-1"><span>Banner 400×230</span><img src="/products/atmodesk-gravitycube-pro-1.jpg" alt="ATMODESK GravityCube Pro Pomodoro Timer"></a>
-    <a class="ph" href="#product-2"><span>Banner 400×230</span><img src="/products/atmodesk-pixelsmile-mood-1.jpg" alt="ATMODESK PixelSmile Mood Clock Voice LED Nightlight"></a>
+    <a class="ph" href="#product-0" data-banner-sku="ATD-GC-PRO"><span>Banner 400×230</span><img src="/products/atmodesk-gravitycube-pro-1.jpg" alt="ATMODESK GravityCube Pro Pomodoro Timer"></a>
+    <a class="ph" href="#product-2" data-banner-sku="ATD-PS-MOOD"><span>Banner 400×230</span><img src="/products/atmodesk-pixelsmile-mood-1.jpg" alt="ATMODESK PixelSmile Mood Clock Voice LED Nightlight"></a>
   </div>
  </div>
  <div class="trust"><div>Cash on delivery</div><div>Fast delivery (24-48h)</div><div>7-Day replacement</div><div>Best cash price</div><div>Dhaka support</div></div>
  <section><div class="sh"><h2>Featured categories</h2><a class="all" href="#shop">See all</a></div><div class="cgrid" id="cg"></div></section>
  <section><div class="sh"><h2>Exclusive deals</h2><a class="all" href="#shop">View all</a></div><div class="grid" id="g0"></div></section>
  <section><div class="two">
-   <a class="ph" href="#product-1"><span>Banner 750×190</span><img src="/products/atmodesk-gravitycube-pro-2.jpg" alt="Focus &amp; Productivity — GravityCube Pro Setup"></a>
-   <a class="ph" href="#product-2"><span>Banner 750×190</span><img src="/products/atmodesk-pixelsmile-mood-2.webp" alt="Smart Bedroom Ambience — PixelSmile Mood Clock"></a>
+   <a class="ph" href="#product-0" data-banner-sku="ATD-GC-PRO"><span>Banner 750×190</span><img src="/products/atmodesk-gravitycube-pro-2.jpg" alt="Focus &amp; Productivity — GravityCube Pro Setup"></a>
+   <a class="ph" href="#product-2" data-banner-sku="ATD-PS-MOOD"><span>Banner 750×190</span><img src="/products/atmodesk-pixelsmile-mood-2.webp" alt="Smart Bedroom Ambience — PixelSmile Mood Clock"></a>
  </div></section>
  <section><div class="sh"><h2>Shop by category</h2><div class="tabs" id="t1" role="tablist" aria-label="Filter by category"></div><a class="all" href="#shop">View all</a></div><div class="grid" id="g1"></div></section>
  <section id="s2"><div class="sh"><h2>Best sellers</h2><a class="all" href="#shop">View all</a></div><div class="grid" id="g2"></div></section>
@@ -262,7 +267,12 @@ function buildMenu(){
     mm.appendChild(li);
   });
   $("fcats").innerHTML=CATS.map(function(c,ci){return '<a href="#shop-'+ci+'">'+esc(c.name)+'</a>'}).join("");
-  $("cg").innerHTML=CATS.slice(0,8).map(function(c,ci){
+  var shown=CATS.map(function(c,ci){return {c:c,ci:ci}}).filter(function(x){return x.c.count>0||x.c.image});
+  if(!shown.length)shown=CATS.map(function(c,ci){return {c:c,ci:ci}});
+  var cgEl=$("cg");
+  cgEl.classList.toggle("fit",shown.length<6);
+  cgEl.innerHTML=shown.slice(0,8).map(function(x){
+    var c=x.c,ci=x.ci;
     return '<a class="cg" href="#shop-'+ci+'"><div class="ph"><span>'+esc(c.name)+'</span>'+(c.image?'<img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" loading="lazy" decoding="async">':'')+'</div>'+esc(c.name)+'<span class="n">'+(c.count?c.count+(c.count>1?" products":" product"):"Coming soon")+'</span></a>';
   }).join("");
 }
@@ -281,9 +291,18 @@ function card(x){
 }
 function fill(gid,list,emptyMsg){
   var el=$(gid);if(!el)return;
+  el.classList.toggle("cols-3",list.length>0&&list.length<=3);
+  el.classList.toggle("cols-4",list.length===4);
   el.innerHTML=list.length?list.map(card).join(""):'<p class="empty">'+(emptyMsg||"New products are on the way.")+'</p>';
 }
+function syncBanners(){
+  document.querySelectorAll("[data-banner-sku]").forEach(function(a){
+    var p=bySku(a.getAttribute("data-banner-sku"));
+    if(p)a.setAttribute("href","#product-"+p.id);
+  });
+}
 function buildRails(){
+  syncBanners();
   var deals=PR.filter(function(x){return disc(x)>0&&x.stock>0}).sort(function(a,b){return disc(b)-disc(a)});
   if(!deals.length)deals=PR.slice();
   fill("g0",deals.slice(0,6));
